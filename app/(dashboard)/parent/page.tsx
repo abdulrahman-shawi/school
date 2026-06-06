@@ -1,5 +1,6 @@
+export const dynamic = "force-dynamic";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/db";
 import { School, BookOpen, Calendar, DollarSign } from "lucide-react";
 
 async function getParentStats(userId: string) {

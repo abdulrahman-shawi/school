@@ -1,5 +1,6 @@
+export const dynamic = "force-dynamic";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/db";
 import {
   BookOpen,
   Calendar,

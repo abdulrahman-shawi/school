@@ -1,7 +1,6 @@
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-import { prisma } from "./prisma";
 
 export const {
   handlers: { GET, POST },
@@ -20,6 +19,9 @@ export const {
         if (!credentials?.email || !credentials?.password) {
           return null;
         }
+
+        // Dynamic import to avoid Edge Runtime issues
+        const { prisma } = await import("./db");
 
         const user = await prisma.user.findUnique({
           where: { email: credentials.email as string },
