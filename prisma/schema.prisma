@@ -1,0 +1,335 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum FeeStatus {
+  PAID
+  UNPAID
+  PARTIAL
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role
+  phone     String?
+  address   String?
+  avatar    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  admin    Admin?
+  teacher  Teacher?
+  student  Student?
+  parent   Parent?
+  notices  NoticeBoard[]
+  homework Homework[]
+
+  accounts Account[]
+  sessions Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Teacher {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  qualification String?
+  experience   Int?
+  joinDate     DateTime @default(now())
+
+  classTeacherAssignments Class[]
+  timetableEntries        ClassTimetable[]
+  examSchedules           ExamSchedule[]
+}
+
+model Parent {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  occupation String?
+  relation   String?
+
+  students Student[]
+}
+
+model Student {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  admissionNo String   @unique
+  dateOfBirth DateTime?
+  gender      Gender?
+  classId     String?
+  class       Class?   @relation(fields: [classId], references: [id])
+  parentId    String?
+  parent      Parent?  @relation(fields: [parentId], references: [id])
+
+  attendances        Attendance[]
+  marks              Mark[]
+  feeCollections     FeeCollection[]
+  homeworkSubmissions HomeworkSubmission[]
+}
+
+model Class {
+  id        String   @id @default(cuid())
+  name      String
+  section   String?
+  createdAt DateTime @default(now())
+
+  students             Student[]
+  classSubjects        ClassSubject[]
+  timetableEntries     ClassTimetable[]
+  examSchedules        ExamSchedule[]
+  attendances          Attendance[]
+  homeworks            Homework[]
+  classTeacher         Teacher?     @relation(fields: [classTeacherId], references: [id])
+  classTeacherId       String?
+  feeCollections       FeeCollection[]
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  name      String
+  code      String?
+  createdAt DateTime @default(now())
+
+  classSubjects ClassSubject[]
+  timetableEntries ClassTimetable[]
+  examSchedules    ExamSchedule[]
+  marks            Mark[]
+  homeworks        Homework[]
+}
+
+model ClassSubject {
+  id        String   @id @default(cuid())
+  classId   String
+  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, subjectId])
+}
+
+model ClassTimetable {
+  id        String @id @default(cuid())
+  day       Int    // 0=Sunday, 1=Monday, ..., 6=Saturday
+  period    Int
+  startTime String
+  endTime   String
+  classId   String
+  class     Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacherId String
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+}
+
+model Exam {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   // e.g., "Midterm", "Final"
+  startDate DateTime
+  endDate   DateTime?
+  createdAt DateTime @default(now())
+
+  schedules ExamSchedule[]
+}
+
+model ExamSchedule {
+  id        String   @id @default(cuid())
+  examId    String
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  classId   String
+  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  examDate  DateTime
+  startTime String?
+  endTime   String?
+  roomNo    String?
+  teacherId String?
+  teacher   Teacher? @relation(fields: [teacherId], references: [id])
+
+  marks Mark[]
+
+  @@unique([examId, classId, subjectId])
+}
+
+model MarkGrade {
+  id             String @id @default(cuid())
+  grade          String
+  percentageFrom Float
+  percentageTo   Float
+  createdAt      DateTime @default(now())
+}
+
+model Mark {
+  id             String       @id @default(cuid())
+  studentId      String
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examScheduleId String
+  examSchedule   ExamSchedule @relation(fields: [examScheduleId], references: [id], onDelete: Cascade)
+  subjectId      String
+  subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  marksObtained  Float
+  totalMarks     Float        @default(100)
+  grade          String?
+  remarks        String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([studentId, examScheduleId])
+}
+
+model Attendance {
+  id        String           @id @default(cuid())
+  studentId String
+  student   Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classId   String
+  class     Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  date      DateTime
+  status    AttendanceStatus
+  remarks   String?
+  createdAt DateTime         @default(now())
+
+  @@unique([studentId, date])
+}
+
+model NoticeBoard {
+  id        String   @id @default(cuid())
+  title     String
+  message   String
+  audience  String   // ALL, ADMIN, TEACHER, STUDENT, PARENT
+  createdBy String
+  creator   User     @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Homework {
+  id          String   @id @default(cuid())
+  classId     String
+  class       Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  dueDate     DateTime
+  createdBy   String
+  creator     User     @relation(fields: [createdBy], references: [id])
+  createdAt   DateTime @default(now())
+
+  submissions HomeworkSubmission[]
+}
+
+model HomeworkSubmission {
+  id          String    @id @default(cuid())
+  homeworkId  String
+  homework    Homework  @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  submission  String?
+  marks       Float?
+  submittedAt DateTime  @default(now())
+
+  @@unique([homeworkId, studentId])
+}
+
+model FeeType {
+  id        String   @id @default(cuid())
+  name      String
+  amount    Float
+  frequency String?  // Monthly, Yearly, One-time
+  createdAt DateTime @default(now())
+
+  collections FeeCollection[]
+}
+
+model FeeCollection {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classId     String
+  class       Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  feeTypeId   String
+  feeType     FeeType   @relation(fields: [feeTypeId], references: [id], onDelete: Cascade)
+  amount      Float
+  paidAmount  Float     @default(0)
+  status      FeeStatus @default(UNPAID)
+  paymentDate DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
